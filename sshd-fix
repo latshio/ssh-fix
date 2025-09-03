@@ -1,0 +1,69 @@
+systemctl status ssh  
+
+{x ssh.service - OpenBSD Secure Shell server                            
+Loaded: loaded (;;file://seafile/usr/lib/systemd/system/ssh.service/usr/lib/systemd/system/ssh.service;;; enabled; preset: enabled) 
+Active: failed (Result: exit-code) since Tue 2025-09-02 15:19:33 UTC; 19h ago           
+TriggeredBy: x ssh.socket                                                                         
+Docs: ;;man:sshd(8)man:sshd(8);;                                           
+;;man:sshd_config(5)man:sshd_config(5);;                                               
+CPU: 6ms}                   
+
+fix
+
+chick shhd_config file command
+sudo sshd -t
+
+Missing privilege separation directory: /run/ssh 
+
+The error message "Missing privilege separation directory: /run/ssh" indicates that the SSH daemon (sshd) can't find a required directory for a critical security feature called privilege separation. This is a common issue, especially after system updates or reboots, because the /run directory is a temporary filesystem that gets cleared on reboot.
+
+What is Privilege Separation?
+
+Privilege separation is a security mechanism in OpenSSH that splits the main SSH process into a privileged parent process and a less-privileged child process. The privileged process handles sensitive tasks, like binding to the network port, while the unprivileged child process handles all network communication with an untrusted client. This isolation prevents an attacker who exploits a vulnerability in the network-facing part of the code from gaining root access to the entire system. The directory mentioned in the error is the location where this separation takes place.
+
+How to Fix It
+
+There are a few ways to resolve this, from a quick fix to a more permanent solution.
+
+ 1-Quick Fix (Manual Creation)
+
+The simplest solution is to manually create the missing directory and then restart the SSH service.
+
+    Open a terminal with root privileges.
+
+    Run the following command to create the directory:
+
+    sudo mkdir /run/sshd
+
+    Give it the correct permissions:
+
+    sudo chmod 0755 /run/sshd
+
+    Restart the SSH service to apply the change:
+
+    sudo systemctl restart sshd
+
+    This fix is temporary and the directory will be gone again after the next reboot.
+
+2. Permanent Fix (Using tmpfiles.d)
+
+To ensure the directory is created automatically at every boot, you can use the systemd-tmpfiles service. This is the recommended and most robust solution for systems using systemd.
+
+    Create a new configuration file for tmpfiles.d:
+
+    sudo nano /etc/tmpfiles.d/sshd.conf
+
+    Add the following line to the file:
+
+    d /run/sshd 0755 root root -
+
+    This tells systemd to create a directory (d) at /run/sshd with permissions 0755 and owned by the root user and root group.
+
+    Save and close the file.
+
+    You can test the change without rebooting by manually running the systemd-tmpfiles command:
+
+    sudo systemd-tmpfiles --create
+
+    Then, restart the SSH service as shown in the quick fix. The directory will now be created automatically on every boot.
+
